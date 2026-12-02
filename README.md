@@ -116,7 +116,7 @@ Go to **Settings** to set up each reminder:
 - **Voice speed** – make the voice slower or faster.
 - **Voice** – choose **Boy** or **Girl**. Tap each one to hear it, then press **Set**.
 
-![Choose a voice](screenshots/voice-reminders.png)
+![Choose a voice](screenshots/voice-remainders.png)
 
 ### Notification panel
 
