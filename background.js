@@ -165,7 +165,19 @@ async function remind(r, lead, speakOn, speed, voice) {
 
 // ---------- open the app ----------
 async function openApp(sub) {
-  const url = APP(); let c;
+  const url = APP();
+  // Reuse an already open PrepExam tab: select it and bring its window to the front (in any window, even a minimised one).
+  try {
+    const tabs = (await chrome.tabs.query({})).filter((t) => ((t.url || t.pendingUrl || '').split('#')[0]) === url);
+    if (tabs.length) {
+      const t = tabs.find((x) => x.active) || tabs[0];
+      await chrome.tabs.update(t.id, { active: true });
+      try { await chrome.windows.update(t.windowId, { focused: true, drawAttention: false, state: (await chrome.windows.get(t.windowId)).state === 'minimized' ? 'normal' : undefined }); } catch (e) {}
+      if (sub) chrome.runtime.sendMessage({ type: 'goto', sub }).catch(() => {});
+      return;
+    }
+  } catch (e) { /* fall through to the older way */ }
+  let c;
   try { c = (await clients.matchAll({ type: 'window', includeUncontrolled: true })).find((x) => x.url.startsWith(url)); } catch (e) {}
   if (c) { try { await c.focus(); } catch (e) {} if (sub) chrome.runtime.sendMessage({ type: 'goto', sub }).catch(() => {}); return; }
   chrome.tabs.create({ url: url + (sub ? '#timer:' + sub : '') });

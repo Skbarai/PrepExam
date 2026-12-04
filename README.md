@@ -14,7 +14,7 @@ Everything stays on your computer. No account, no server, no tracking.
 - **Countdown** – days, hours, minutes and seconds to your exam, on the home page and in the top bar (*Exam in 89d 16h 31m*). A progress ring shows how much of today's goal you have reached.
 - **Study hours chart** – your study time for the last 14 days, with your daily goal as a dashed line.
 - **Quick stats** – next water reminder, study streak, daily goal and days left to the exam, always visible on Home.
-- **Syllabus builder** – upload a **PDF, Word (.docx), text file or a photo/scan** (or paste text). PrepExam builds subjects and topics for you. You check them before importing.
+- **Syllabus builder** – upload one or **several** files at once (or add more one by one on the review screen) – a **PDF, Word (.docx), text file or a photo/scan** (or paste text). PrepExam builds subjects and topics for you. You check them before importing.
 - **Built-in OCR** – PDFs use their own text first; scanned pages and photos are read with OCR automatically. If the results look wrong, click **Build with OCR** on the review screen to re-read the whole file with OCR (English and Nepali). This handles scans and old Nepali fonts too. It runs offline inside the extension, and you can switch it off.
 - **Stage for every topic** – Not started → Learning → Practicing → Revision → Mastered. Each stage adds 25% (0 / 25 / 50 / 75 / 100%) to your progress, and every subject has a checkbox to mark it completed. Search topics, hide mastered ones, or expand and collapse all subjects.
 - **Daily routine + focus timer** – plan blocks with a time, subject and length, tick them off, and log study time.
