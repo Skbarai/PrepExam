@@ -2,23 +2,45 @@
 let IMP=null;
 function mRender(){const m=document.getElementById('modal');if(!m)return;if(!IMP){m.hidden=true;m.innerHTML='';return}
 const old=m.querySelector('.mcard'),st=old?old.scrollTop:0;let body='';
-if(IMP.step==='busy')body='<div class="mh"><h2>Reading your file…</h2></div><div class="mu">One moment.</div>';
-else if(IMP.step==='paste')body=`<div class="mh"><h2>Paste your syllabus</h2><button class="x" data-oc="impClose()">✕</button></div>${IMP.err?`<div class="warn">${esc(IMP.err)}</div>`:''}<div class="mu">One topic per line, or use headings like “Unit 1” or “Paper II”.</div><textarea id="imptxt" class="big" placeholder="Paste syllabus text here…">${esc(IMP.text||'')}</textarea><div class="row"><button class="p" data-oc="impBuild()">Build syllabus</button><button data-oc="impPick()">Upload a file</button><button data-oc="impClose()">Cancel</button></div>`;
+if(IMP.step==='busy')body=`<div class="mh"><h2 id="imptitle">${IMP_TITLES[IMP.stage||0]}</h2></div><div class="impsteps" id="impsteps">${IMP_STEPS.map((n,i)=>`<span class="ist ${i<(IMP.stage||0)?'done':i===(IMP.stage||0)?'now':''}" id="ist${i}"><i>${i<(IMP.stage||0)?'✓':i+1}</i>${n}</span>`).join('<b class="isl"></b>')}</div><div class="mu" id="impmsg">${esc(IMP.msg||'One moment.')}</div><div class="bar"><i id="impbar" style="width:${Math.max(4,IMP.pct||0)}%"></i></div>${IMP.ocr?'<div class="mu">OCR runs on your computer, so nothing is uploaded. It can take several seconds per page.</div>':''}<div class="row"><button data-oc="impCancel()">Cancel</button></div>`;
+else if(IMP.step==='paste')body=`<div class="mh"><h2>Paste your syllabus</h2><button class="x" data-oc="impClose()">✕</button></div>${IMP.err?`<div class="warn">${esc(IMP.err)}</div>`:''}<div class="mu">One topic per line, or use headings like “Unit 1” or “Paper II”.</div><label class="mu" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" ${(()=>{try{return localStorage.getItem('prepexam_ocr')==='always'}catch(e){return false}})()?'checked':''} data-ch="impOcrPref(this.checked)"> Always read PDFs with OCR (slower, but better for scans and Nepali)</label><textarea id="imptxt" class="big" placeholder="Paste syllabus text here…">${esc(IMP.text||'')}</textarea><div class="row"><button class="p" data-oc="impBuild()">Build syllabus</button><button data-oc="impPick()">Upload a file</button><button data-oc="impClose()">Cancel</button></div>`;
 else{const subs=IMP.subs,tot=subs.filter(s=>s.inc).reduce((a,s)=>a+s.topics.length,0),sk=(IMP.stats.skippedSections||[]);
 body=`<div class="mh"><h2>Review your syllabus</h2><button class="x" data-oc="impClose()">✕</button></div>
 <div class="mu">Found <b>${subs.length} subject${subs.length==1?'':'s'}</b> · <b>${IMP.stats.topics} topics</b>. Edit anything, then import.</div>
+${IMP.note?`<div class="mu">${esc(IMP.note)}</div>`:''}
+${IMP.file&&!IMP.forced?`<div class="warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="f">Not satisfied? Try again building with OCR.</span><button class="p" data-oc="impRetryOcr()">Build with OCR</button></div>`:''}
 ${sk.length?`<div class="mu">Skipped: ${sk.map(esc).join(', ')}</div>`:''}
 <div class="msubs">${subs.map((s,i)=>`<div class="ms ${s.inc?'':'off'}"><div class="row"><input type="checkbox" ${s.inc?'checked':''} data-ch="impInc(${i},this.checked)"><input class="f" value="${esc(s.name)}" data-ch="impName(${i},this.value)"><span class="chip" id="ic${i}">${s.topics.length} topics</span></div>${s.g?`<div class="mu gtag">${esc(s.g)}</div>`:''}${s.nep?`<div class="mu gtag warnt">⚠ Nepali text in PDFs is often extracted with wrong letters. Check the name and topics below.</div>`:''}<details><summary class="mu">View / edit topics</summary><textarea data-ch="impTopics(${i},this.value)">${esc(s.topics.join('\n'))}</textarea><div class="mu">One topic per line.</div></details></div>`).join('')}</div>
 <div class="mopts"><div class="mo"><label><input type="radio" name="impmode" ${IMP.mode==='replace'?'checked':''} data-ch="impMode('replace')"> Replace current syllabus</label><label><input type="radio" name="impmode" ${IMP.mode==='add'?'checked':''} data-ch="impMode('add')"> Add to it</label></div><label><input type="checkbox" ${IMP.routine?'checked':''} data-ch="impRoutine(this.checked)"> Make me a daily routine (if mine is empty)</label></div>
 <div class="row"><button class="p" data-oc="impGo()">Import ${tot} topics</button><button data-oc="impPaste()">Back</button><button data-oc="impClose()">Cancel</button></div>`}
 m.hidden=false;m.innerHTML=`<div class="mcard">${body}</div>`;const nc=m.querySelector('.mcard');if(nc)nc.scrollTop=st}
-function impReview(text,name){let r;try{r=parseSyllabus(text,name)}catch(e){r={subjects:[],stats:{}}}
-if(!r.subjects.length){IMP={step:'paste',text:text||'',err:'Couldn’t find topics in that. Try pasting it with one topic per line.'};mRender();return}
-const prog=S.subs.some(x=>!x.x&&x.topics.some(t=>t.s>0));
-IMP={step:'review',name,subs:r.subjects.map(s=>({...s,inc:true})),stats:r.stats,mode:prog?'add':'replace',routine:true};mRender()}
-function impPick(){const f=document.getElementById('sfile');if(f){f.value='';f.click()}}
+const IMP_STEPS=['Reading','Building','Organizing'],IMP_TITLES=['Reading your file…','Building your syllabus…','Organizing subjects and topics…'];
+let IMP_RUN=0;const impTick=ms=>new Promise(r=>setTimeout(r,ms));
+// Moves the busy screen forward (never backward) and repaints it in place, so the bar and steps glide instead of restarting.
+function impStage(n,msg,pct){if(!IMP||IMP.step!=='busy')return;
+ IMP.stage=Math.max(IMP.stage||0,n);IMP.pct=Math.max(IMP.pct||0,pct);if(msg!=null)IMP.msg=msg;
+ const g=id=>document.getElementById(id);if(!g('imptitle')){mRender();return}
+ g('imptitle').textContent=IMP_TITLES[IMP.stage];if(msg!=null&&g('impmsg'))g('impmsg').textContent=msg;
+ const bar=g('impbar');if(bar)bar.style.width=Math.max(4,IMP.pct)+'%';
+ IMP_STEPS.forEach((_,i)=>{const e=g('ist'+i);if(!e)return;e.className='ist '+(i<IMP.stage?'done':i===IMP.stage?'now':'');e.firstChild.textContent=i<IMP.stage?'✓':String(i+1)})}
+async function impReview(text,name,note,file,forced){
+ const run=++IMP_RUN,alive=()=>run===IMP_RUN&&IMP&&IMP.step==='busy';
+ if(!IMP||IMP.step!=='busy'){IMP_PREV=IMP;IMP={step:'busy',stage:1,pct:55,msg:'',ocr:false};mRender()}
+ impStage(1,'Finding units, sections and topics…',62);await impTick(450);if(!alive())return;
+ let r;try{r=parseSyllabus(text,name)}catch(e){r={subjects:[],stats:{}}}
+ if(!alive())return;
+ if(!r.subjects.length){IMP_PREV=null;IMP={step:'paste',text:text||'',err:'Couldn’t find topics in that. Try pasting it with one topic per line.'};mRender();return}
+ impStage(2,'Grouping '+r.subjects.reduce((a,x)=>a+x.topics.length,0)+' topics under '+r.subjects.length+' subject'+(r.subjects.length==1?'':'s')+'…',86);await impTick(450);if(!alive())return;
+ const prog=S.subs.some(x=>!x.x&&x.topics.some(t=>t.s>0));
+ impStage(2,'Almost done…',100);await impTick(250);if(!alive())return;
+ IMP_PREV=null;IMP={step:'review',file:file||null,forced:!!forced,name,note:note||'',subs:r.subjects.map(s=>({...s,inc:true})),stats:r.stats,mode:prog?'add':'replace',routine:true};mRender()}
+let IMP_FORCE=false,IMP_CTL=null;
+function impPick(){IMP_FORCE=false;const f=document.getElementById('sfile');if(f){f.value='';f.click()}}
+function impPickOcr(){IMP_FORCE=true;const f=document.getElementById('sfile');if(f){f.value='';f.click()}}
+let IMP_PREV=null;
+function impCancel(){if(IMP_CTL)IMP_CTL.abort();IMP_RUN++;IMP=(IMP_PREV&&(IMP_PREV.step==='review'||IMP_PREV.step==='paste'))?IMP_PREV:null;IMP_PREV=null;mRender()}
 function impPaste(){IMP={step:'paste',text:'',err:''};mRender()}
-function impBuild(){const t=document.getElementById('imptxt');impReview(t?t.value:'','Pasted text')}
+function impBuild(){const t=document.getElementById('imptxt');IMP_PREV=IMP;IMP={step:'busy',stage:1,pct:55,msg:'',ocr:false};mRender();impReview(t?t.value:'','Pasted text')}
 function impClose(){IMP=null;mRender()}
 function autoRoutine(){const subs=S.subs.filter(x=>!x.x).slice(0,8);if(!subs.length)return[];const times=['06:00','08:30','11:00','13:30','16:00','18:30','20:00','21:15'],per=Math.max(30,Math.min(120,Math.round(S.goal*60/subs.length/15)*15));return subs.map((s,i)=>({id:uid(),t:times[i],s:s.id,m:per,l:''}))}
 function impGo(){if(!IMP||IMP.step!=='review')return;const picked=IMP.subs.filter(s=>s.inc&&s.name.trim());if(!picked.length){alert('Tick at least one subject.');return}
@@ -33,7 +55,7 @@ if(IMP.routine&&!S.routine.length)S.routine=autoRoutine();
 if(!S.subs.some(x=>x.id===S.timer.sub)){const f=S.subs.find(x=>!x.x)||S.subs[0];S.timer.sub=f?f.id:''}
 const first=S.subs.find(x=>!x.x);openSet=new Set(first?[first.id]:[]);
 IMP=null;mRender();save();if(typeof WIZ!=='undefined'&&WIZ){render();wizRender()}else go('syl')}
-H.impPick=impPick;H.impPaste=impPaste;H.impBuild=impBuild;H.impClose=impClose;H.impGo=impGo;
+H.impOcrPref=v=>{try{localStorage.setItem('prepexam_ocr',v?'always':'auto')}catch(e){}};H.impPick=impPick;H.impPickOcr=impPickOcr;H.impCancel=impCancel;H.impPaste=impPaste;H.impBuild=impBuild;H.impClose=impClose;H.impGo=impGo;
 H.impInc=(i,v)=>{IMP.subs[i].inc=v;mRender()};
 H.impName=(i,v)=>{IMP.subs[i].name=v};
 H.impTopics=(i,v)=>{IMP.subs[i].topics=v.split('\n').map(x=>x.trim()).filter(Boolean);const c=document.getElementById('ic'+i);if(c)c.textContent=IMP.subs[i].topics.length+' topics'};
@@ -42,8 +64,18 @@ H.setSt=(s,i,k)=>{S.subs.find(x=>x.id==s).topics[i].s=k;save();render()};
 H.setAll=(s,k)=>{if(k<0)return;S.subs.find(x=>x.id==s).topics.forEach(t=>{t.s=k});save();render()};
 H.focusAddS=()=>{const e=document.getElementById('ns');if(e){e.scrollIntoView({behavior:'smooth',block:'center'});e.focus()}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&IMP)impClose()});
+async function impRead(file,force){const prev=IMP;IMP_PREV=prev;
+ IMP={step:'busy',stage:0,msg:'Opening the file…',pct:6,ocr:false};mRender();
+ const ctl=new AbortController();IMP_CTL=ctl;
+ const onProgress=(msg,pct)=>{if(!IMP||IMP.step!=='busy'||IMP.stage>0)return;
+  const first=!IMP.ocr;IMP.ocr=true;if(first)mRender();impStage(0,msg,Math.round(8+(pct||0)*0.47))};
+ try{const r=await readSyllabusFile(file,{onProgress,signal:ctl.signal,forceOcr:force});if(ctl.signal.aborted)return;impStage(0,'File read.',56);
+  const isImg=/^image\//.test(file.type||'')||/\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name);
+  await impReview(r.text,r.name,r.note,file,!!force||isImg||ocrAlways())}
+ catch(e){if(ctl.signal.aborted)return;const cancelled=e&&e.message==='Cancelled.';
+  if(cancelled&&prev&&prev.step==='review'){IMP=prev;mRender()}
+  else{IMP={step:'paste',text:'',err:cancelled?'':((e&&e.message)||'Could not read that file.')};mRender()}}
+ finally{if(IMP_CTL===ctl)IMP_CTL=null;IMP_FORCE=false}}
+H.impRetryOcr=()=>{if(IMP&&IMP.file)impRead(IMP.file,true)};
 (function(){const f=document.getElementById('sfile');if(!f)return;
-f.addEventListener('change',async()=>{const file=f.files&&f.files[0];if(!file)return;
- IMP={step:'busy'};mRender();
- try{const r=await readSyllabusFile(file);impReview(r.text,r.name)}
- catch(e){IMP={step:'paste',text:'',err:(e&&e.message)||'Could not read that file.'};mRender()}})})();
+f.addEventListener('change',async()=>{const file=f.files&&f.files[0];if(!file)return;impRead(file,IMP_FORCE)})})();

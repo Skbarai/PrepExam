@@ -30,7 +30,9 @@ const topicsAll=()=>S.subs.flatMap(s=>s.topics);
 function streak(){let n=0,i=mins(today())>=S.goal*60?0:1;while(i<400&&mins(dAgo(i))>=S.goal*60){n++;i++}return n}
 const subOpts=(v)=>S.subs.map(s=>`<option value="${s.id}" ${s.id==v?'selected':''}>${esc(s.name)}</option>`).join('');
 const bar=p=>`<div class="bar"><i style="width:${Math.min(100,p)}%"></i></div>`;
-function pct(s){const t=s.topics;return t.length?Math.round(t.filter(x=>x.s==4).length/t.length*100):0}
+function pct(s){const t=s.topics;return t.length?Math.round(t.reduce((a,x)=>a+Math.min(4,Math.max(0,+x.s||0))*25,0)/t.length):(s.done?100:0)}
+const allPct=()=>{const t=topicsAll();return t.length?Math.round(t.reduce((a,x)=>a+Math.min(4,Math.max(0,+x.s||0))*25,0)/t.length):0};
+const subDone=s=>s.topics.length?s.topics.every(t=>t.s==4):!!s.done;
 
 const ini=n=>{const s=String(n).replace(/^(paper|part|section|unit|chapter|module|group|subject|course)\s+\w+\s*[:\-–.]?\s*/i,'').replace(/[^A-Za-z0-9 ]/g,' ').trim().split(/\s+/).filter(Boolean);return s.length>1?(s[0][0]+s[1][0]).toUpperCase():(s[0]||String(n)).slice(0,2).toUpperCase()};
 const AV=['#60a5fa,#2563eb','#f59e0b,#ef4444','#22c55e,#14b8a6','#ec4899,#3b82f6','#06b6d4,#3b82f6'];
@@ -73,7 +75,7 @@ ${S.subs.some(x=>!x.x)?'':nosyl()}<div class="dash">
 <div class="c rp"><div class="rph">${ic('rout')}<h2>Today’s routine</h2><span class="mu pc">${done}/${S.routine.length} done</span></div><div class="rpl">${rt.map((r,i)=>{const lm=L.m[r.s]||0,nm=r.l||sn(r.s);return `<div class="ri ${L.done[r.id]?'dn':''}"><div class="av" style="background:linear-gradient(135deg,${AV[i%5]})">${esc(ini(nm))}</div><div class="rm"><b>${esc(nm)}</b><span class="mu">${r.m}m · logged ${lm}m</span></div><span class="mu tm2">${r.t}</span><input type="checkbox" ${L.done[r.id]?'checked':''} data-ch="tog('${r.id}')"><button class="x" title="Start timer" data-oc="go('timer','${r.s}')">▶</button></div>`}).join('')||'<span class="mu">No blocks yet. Add them in Routine.</span>'}</div></div>
 </div>
 <div class="tiles">${tile('t1','timer','Focus timer','Start a session','t')}${tile('t2','syl','Syllabus',all.length?rem+' topics left':'Add your syllabus','s')}${tile('t3','mist','Mistakes','Review weak spots','m')}</div>
-${all.length?`<div class="c"><h2>Syllabus progress</h2><div class="mu">${all.length-rem}/${all.length} mastered${dl>0&&rem?` · ${(rem/dl).toFixed(1)} topics/day needed`:''}</div>${bar((all.length-rem)/all.length*100)}
+${all.length?`<div class="c"><h2>Syllabus progress</h2><div class="mu">${all.length-rem}/${all.length} mastered · ${allPct()}% overall${dl>0&&rem?` · ${(rem/dl).toFixed(1)} topics/day needed`:''}</div>${bar(allPct())}
 ${S.subs.filter(s=>s.topics.length&&!s.x).map(s=>`<div class="row"><span class="f">${esc(s.name)}</span><span class="mu">${pct(s)}%</span></div>${bar(pct(s))}`).join('')}</div>`:''}`}
 function chart(n){const a=[...Array(n)].map((_,i)=>dAgo(n-1-i)),mx=Math.max(S.goal*60,...a.map(mins));
 return `<div class="ch">${a.map(d=>`<div title="${d}: ${hh(mins(d))}" style="height:${mins(d)/mx*100}%;${mins(d)>=S.goal*60?'':'opacity:.55'}"></div>`).join('')}</div><div class="row mu"><span class="f">${a[0].slice(5)}</span><span>${a[n-1].slice(5)}</span></div>`}
@@ -96,7 +98,7 @@ function finT(auto){const T=S.timer;if(T.custom&&!commitCustom())return;const el
 function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.6)}catch(e){}}
 function addM(){const m=+document.getElementById('mm').value,d=document.getElementById('md').value;if(!m||!d)return;const L=lg(d),cv=(document.getElementById('mc')||{}).value||'',s=(cv.trim()&&customSub(cv))||document.getElementById('ms').value;L.m[s]=(L.m[s]||0)+m;save();render()}
 
-function stgLegend(){return `<div class="legend">${ST.map((n,i)=>`<span class="lg" style="--c:${SC[i]}"><i></i>${n}</span>`).join('<span class="arr">→</span>')}</div>`}
+function stgLegend(){return `<div class="legend">${ST.map((n,i)=>`<span class="lg" style="--c:${SC[i]}"><i></i>${n} ${i*25}%</span>`).join('<span class="arr">→</span>')}</div>`}
 function stackBar(s){const c=[0,0,0,0,0];s.topics.forEach(t=>c[t.s]++);return `<div class="stk">${c.map((v,k)=>v?`<i style="flex:${v};background:${SC[k]}" title="${ST[k]}: ${v}"></i>`:'').join('')}</div>`}
 function sylList(){const q=sq.trim().toLowerCase();let g='',n=0,out='';
 S.subs.filter(s=>!s.x).forEach(s=>{const nm=s.name.toLowerCase().includes(q);
@@ -105,15 +107,15 @@ S.subs.filter(s=>!s.x).forEach(s=>{const nm=s.name.toLowerCase().includes(q);
  const k=s.g?'g:'+s.g:'';
  if(k&&k!==g){g=k;out+=`<h2 style="margin:18px 0 8px">${esc(s.g)}</h2>`}
  const prog=s.topics.filter(t=>t.s>0&&t.s<4).length;
- out+=`<details class="c" data-id="${s.id}" ${q||openSet.has(s.id)?'open':''}><summary style="cursor:pointer"><b>${esc(s.name)}</b> <span class="mu">· ${pct(s)}% mastered · ${s.topics.length} topics${prog?` · ${prog} in progress`:''}</span></summary>${stackBar(s)}
-${it.map(o=>`<div class="tp"><div class="tn">${esc(o.t.n)}</div><div class="stg" role="group" aria-label="Study stage">${ST.map((nm,k2)=>`<button class="sg ${o.t.s===k2?'on':''}" style="--c:${SC[k2]}" data-oc="setSt('${s.id}',${o.i},${k2})">${nm}</button>`).join('')}</div><button class="x" title="Delete topic" data-oc="delT('${s.id}',${o.i})">✕</button></div>`).join('')}
+ out+=`<details class="c" data-id="${s.id}" ${q||openSet.has(s.id)?'open':''}><summary style="cursor:pointer"><input type="checkbox" class="sdn" title="Mark subject completed" ${subDone(s)?'checked':''} data-ch="togSub('${s.id}',this.checked)"><b>${esc(s.name)}</b> <span class="mu">· ${pct(s)}% complete · ${s.topics.length} topics${prog?` · ${prog} in progress`:''}</span></summary>${stackBar(s)}
+${it.map(o=>`<div class="tp"><div class="tn">${esc(o.t.n)}</div><div class="stg" role="group" aria-label="Study stage">${ST.map((nm,k2)=>`<button class="sg ${o.t.s===k2?'on':''}" style="--c:${SC[k2]}" title="${nm} · ${k2*25}%" data-oc="setSt('${s.id}',${o.i},${k2})">${nm}</button>`).join('')}</div><button class="x" title="Delete topic" data-oc="delT('${s.id}',${o.i})">✕</button></div>`).join('')}
 <div class="row"><input class="f" id="nt_${s.id}" placeholder="Add topic…"><button data-oc="addT('${s.id}')">Add</button><select data-ch="setAll('${s.id}',+this.value)"><option value="-1">Set all topics to…</option>${ST.map((nm,k2)=>`<option value="${k2}">${nm}</option>`).join('')}</select><button class="x" data-oc="delS('${s.id}')">delete subject</button></div></details>`});
 return (q?`<div class="mu">${n} matching topic${n==1?'':'s'}</div>`:'')+(out||'<div class="mu">Nothing found.</div>')}
 const UPI='<svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>';
 function syl(){const subs=S.subs.filter(s=>!s.x);
 const add=`<div class="c"><div class="row"><input class="f" id="ns" placeholder="New subject name"><button class="p" data-oc="addS()">Add subject</button></div></div>`;
 if(!subs.length)return `<div class="c empty"><div class="ei">${UPI}</div><h2>Add your syllabus</h2><div class="mu eh">Upload it and we’ll build your subjects and topics.</div><div class="eact"><button class="p big" data-oc="impPick()">⬆ Upload file</button><button data-oc="impPaste()">Paste text</button><button data-oc="focusAddS()">Add manually</button></div><div class="pills" style="justify-content:center"><div class="gp p3"><small>1</small>Upload</div><div class="gp p4"><small>2</small>Check</div><div class="gp p1"><small>3</small>Track</div></div><div class="mu" style="margin-top:14px">PDF, Word or text. Scanned PDFs can’t be read — paste the text.</div></div>${add}`;
-return `<div class="c sylhead"><div class="sh1"><div><h2>Syllabus</h2><div class="mu">Pick a stage for each topic.</div></div><div class="row" style="margin:0"><button class="p" data-oc="impPick()">⬆ Upload</button><button data-oc="impPaste()">Paste text</button></div></div>${stgLegend()}<div class="row" style="margin-top:12px"><input class="f" id="sq" type="search" placeholder="Search topics…" value="${esc(sq)}"><label><input type="checkbox" ${hideDone?'checked':''} data-ch="setHide(this.checked)"> Hide mastered</label><button data-oc="expAll(1)">Expand</button><button data-oc="expAll(0)">Collapse</button></div></div><div id="sylres">${sylList()}</div>${add}`}
+return `<div class="c sylhead"><div class="sh1"><div><h2>Syllabus</h2><div class="mu">Pick a stage for each topic (each stage adds 25%), or tick a subject when it is completed.</div>${bar(allPct())}<div class="mu">Overall progress: <b>${allPct()}%</b></div></div><div class="row" style="margin:0"><button class="p" data-oc="impPick()">⬆ Upload</button><button data-oc="impPaste()">Paste text</button></div></div>${stgLegend()}<div class="row" style="margin-top:12px"><input class="f" id="sq" type="search" placeholder="Search topics…" value="${esc(sq)}"><label><input type="checkbox" ${hideDone?'checked':''} data-ch="setHide(this.checked)"> Hide mastered</label><button data-oc="expAll(1)">Expand</button><button data-oc="expAll(0)">Collapse</button></div></div><div id="sylres">${sylList()}</div>${add}`}
 function expAll(v){openSet=v?new Set(S.subs.map(x=>x.id)):new Set();render()}
 function cyc(s,i){const t=S.subs.find(x=>x.id==s).topics[i];t.s=(t.s+1)%5;save();render()}
 function delT(s,i){S.subs.find(x=>x.id==s).topics.splice(i,1);save();render()}
@@ -220,6 +222,7 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-ch]');if
 save();
 
 H.expAll=expAll;
+H.togSub=(id,v)=>{const s=S.subs.find(x=>x.id==id);if(!s)return;if(v){s.prev=s.topics.map(t=>t.s);s.topics.forEach(t=>{t.s=4});s.done=true}else{const pv=s.prev;s.topics.forEach((t,i)=>{t.s=(pv&&pv.length===s.topics.length&&pv[i]<4)?pv[i]:0});s.done=false;delete s.prev}save();render()};
 document.addEventListener('input',e=>{if(e.target.id==='cs'){S.timer.cname=e.target.value;return}if(e.target.id==='sq'){sq=e.target.value;document.getElementById('sylres').innerHTML=sylList()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(!sq&&d.dataset&&d.dataset.id){d.open?openSet.add(d.dataset.id):openSet.delete(d.dataset.id)}},true);
 
